@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin Panel</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f1ff;--card:#fff;--tx:#1d1830;--ac:#5b34d6}
+@media(prefers-color-scheme:dark){:root{--bg:#131020;--card:#211c33;--tx:#f3f0ff;--ac:#7c5cf0}}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px system-ui,sans-serif}
+main{max-width:440px;margin:auto;padding:16px}
+label{display:block;margin:12px 0 4px;font-weight:600}
+input,textarea,button{box-sizing:border-box;width:100%;min-height:44px;font:inherit;border-radius:12px;border:1px solid #8886;padding:10px;background:var(--card);color:var(--tx)}
+button{margin-top:10px;cursor:pointer}
+.primary{background:var(--ac);color:#fff;border:0}
+.row{border:1px solid #8886;border-radius:14px;padding:10px;margin-top:10px}
+.row input{margin-bottom:6px}
+iframe{width:100%;height:560px;border:1px solid #8886;border-radius:16px;margin-top:10px}
+#msg{min-height:20px;font-weight:600}
+#quick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#quick button{margin:0;padding:8px 2px;font-size:12px}
+#quick svg,#quick i{display:block;margin:0 auto 4px;font-size:22px;height:22px}
+:root{color-scheme:dark;--bg:#030103;--card:#0d0914d9;--tx:#f3f0ff;--ac:#7c3aed}
+canvas#orb{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+#status{display:none}
+/* saaf text */
+canvas#orb{opacity:.35}
+body{color:#fff;font-size:17px}
+h1,h2{color:#fff;text-shadow:0 2px 4px #000,0 0 14px #000}
+label,main>p,#msg{font-weight:600;text-shadow:0 1px 3px #000,0 0 8px #000}
+main>p:not(:empty){background:#000b;border-radius:12px;padding:8px 12px}
+input,textarea,.row,button:not(.primary),#quick button{background-color:#0b0714f5;color:#fff;border-color:#ffffff55}
+::placeholder{color:#bdb6d6}
+</style>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/js/brands.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/js/solid.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/js/fontawesome.min.js"></script>
+</head>
+<body>
+<canvas id="orb" aria-hidden="true"></canvas><div id="status"></div>
+<main>
+<h1>Admin Panel</h1>
+<label for="name">Naam</label><input id="name" maxlength="60">
+<label for="bio">Bio</label><textarea id="bio" rows="3" maxlength="200"></textarea>
+<label for="photo">Photo</label><input id="photo" type="file" accept="image/*">
+<label for="purl">Ya photo ka URL</label><input id="purl" type="url" placeholder="https://...">
+<h2>Extra cheezein</h2>
+<p>Khaali ya band cheez website par nahi dikhegi.</p>
+<label for="x_ann">Announcement</label><input id="x_ann" maxlength="100" placeholder="Aaj 8 baje live">
+<label><input id="x_live" type="checkbox" style="width:auto;min-height:0"> LIVE badge on</label>
+<label for="x_liveUrl">Live stream link</label><input id="x_liveUrl" type="url">
+<label for="x_video">YouTube video link</label><input id="x_video" type="url">
+<label for="x_gameid">Gaming ID</label><input id="x_gameid" maxlength="30">
+<label><input id="x_share" type="checkbox" style="width:auto;min-height:0"> Share button on</label>
+<label><input id="x_count" type="checkbox" style="width:auto;min-height:0"> Click counter on</label>
+<p id="clicks" style="white-space:pre-line"></p>
+<h2>Links</h2>
+<p>Social media aur websites, dono yahan add karein.</p>
+<div id="quick"></div>
+<div id="links"></div>
+<button id="add" type="button">+ Link add karein</button>
+<button id="save" type="button" class="primary" disabled>Website par Save karein</button>
+<p id="msg" role="status"></p>
+<h2>Preview</h2>
+<iframe id="pv" title="Preview" sandbox="allow-scripts allow-popups"></iframe>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let data={name:"VISHU",bio:"",photo:"",links:[{t:"Instagram",u:""},{t:"YouTube",u:""},{t:"WhatsApp",u:""}]};
+try{data=JSON.parse(localStorage.getItem("bio"))||data}catch(e){}
+
+function fixUrl(v){
+  v=String(v||"").trim();if(!v)return "";
+  if(!/^[a-z][a-z0-9+.-]*:/i.test(v))v="https://"+v;
+  try{const u=new URL(v);return ["https:","http:","mailto:","tel:"].includes(u.protocol)?u.href:""}catch(e){return ""}
+}
+function extras(d,x){
+  d.querySelectorAll(".xt").forEach(n=>n.remove());
+  const main=d.querySelector("main"),ph=d.querySelector(".ph"),nav=d.querySelector("nav"),box="box-sizing:border-box;width:100%;margin:12px 0;padding:12px 16px;border-radius:18px;background:#07030acc;border:1px solid #ffffff33;color:#fff;font:600 15px system-ui;text-align:center;display:block;text-decoration:none";
+  const el=(tag,text,css)=>{const n=d.createElement(tag);n.className="xt";n.textContent=text||"";n.style.cssText=css===undefined?box:css;return n};
+  if(x.ann)main.appendChild(el("div","📢 "+x.ann));
+  if(x.live){const u=fixUrl(x.liveUrl),n=el(u?"a":"div","🔴 LIVE abhi",box+";background:#d60f2c");if(u){n.href=u;n.target="_blank";n.rel="noopener noreferrer"}main.appendChild(n)}
+  const m=String(x.video||"").match(/(?:youtu\.be\/|[?&]v=|\/(?:shorts|live|embed)\/)([\w-]{11})/);
+  if(m){const f=el("iframe","","width:100%;aspect-ratio:16/9;border:0;border-radius:18px;margin:12px 0");f.src="https://www.youtube-nocookie.com/embed/"+m[1];f.title="Latest video";f.allowFullscreen=true;f.loading="lazy";main.appendChild(f)}
+  for(const [label,id] of [["Gaming ID",x.gameid]]){
+    if(!id)continue;const b=el("button",label+": "+id+"  📋");b.type="button";
+    b.onclick=()=>navigator.clipboard.writeText(id).then(()=>{b.textContent=label+" copy ho gayi ✅"}).catch(()=>{});
+    main.appendChild(b);
+  }
+  if(x.share){const b=el("button","","width:52px;height:52px;margin:6px auto 12px;display:grid;place-items:center;border-radius:50%;background:#07030acc;border:1px solid #ffffff44;color:#fff;font-size:20px;padding:0");
+    b.type="button";b.setAttribute("aria-label","Page share karein");
+    const icon=()=>{const i=d.createElement("i");i.className="fa-solid fa-share-nodes";i.setAttribute("aria-hidden","true");b.replaceChildren(i)};icon();
+    b.onclick=()=>{if(navigator.share)navigator.share({title:d.title,url:location.href}).catch(()=>{});else navigator.clipboard.writeText(location.href).then(()=>{b.textContent="✅";setTimeout(icon,1500)}).catch(()=>{})};
+    nav.after(b)}
+  nav.onclick=e=>{const a=e.target.closest("a");if(!a||!x.count)return;
+    const k=a.textContent.trim().replace(/[.#$\[\]\/]/g,"_").slice(0,40)||"link";
+    fetch("https://bio-website-d0ef0-default-rtdb.firebaseio.com/clicks.json",{method:"PATCH",keepalive:true,body:JSON.stringify({[k]:{".sv":{increment:1}}})}).catch(()=>{})};
+}
+function render(d,data){
+  extras(d,data.x||{});
+  const q=x=>d.querySelector(x),name=data.name||"Aapka Naam";
+  d.title=name+" | My Links";q("h1").textContent=name;
+  const bio=q("main p");bio.textContent=data.bio||"";bio.style.whiteSpace="pre-line";
+  const ph=q(".ph div"),src=String(data.photo||""),ok=/^(https:|data:image\/)/i.test(src);
+  ph.textContent=ok?"":name.slice(0,2).toUpperCase();
+  if(ok){const im=d.createElement("img");im.src=src;im.alt=name;im.style.cssText="width:100%;height:100%;border-radius:50%;object-fit:cover";ph.appendChild(im)}
+  const nav=q("nav");nav.textContent="";
+  for(const l of data.links||[]){
+    const u=fixUrl(l.u);if(!u)continue;
+    const h=new URL(u).hostname.replace(/^www\./,"");
+    const hit=[["instagram.com", "instagram", "#ff4f9a"], ["youtube.com", "youtube", "#ff3b3b"], ["facebook.com", "facebook", "#4a9bff"], ["wa.me", "whatsapp", "#25d366"], ["t.me", "telegram", "#2aabee"], ["snapchat.com", "snapchat", "#fffc00"], ["x.com", "x-twitter", "#ffffff"], ["threads.net", "threads", "#ffffff"], ["tiktok.com", "tiktok", "#69c9d0"], ["linkedin.com", "linkedin", "#3b9be8"], ["github.com", "github", "#ffffff"], ["discord.gg", "discord", "#7983f5"], ["twitch.tv", "twitch", "#a970ff"], ["pinterest.com", "pinterest", "#ff4d5e"], ["reddit.com", "reddit", "#ff6a33"], ["spotify.com", "spotify", "#1ed760"], ["soundcloud.com", "soundcloud", "#ff7a1a"], ["medium.com", "medium", "#ffffff"], ["quora.com", "quora", "#ff6b63"], ["behance.net", "behance", "#4d86ff"], ["dribbble.com", "dribbble", "#ea4c89"], ["youtu.be", "youtube", "#ff3b3b"], ["threads.com", "threads", "#ffffff"], ["discord.com", "discord", "#7983f5"]].find(k=>h===k[0]||h.endsWith("."+k[0]));
+    const x=d.createElement("a");x.href=u;x.target="_blank";x.rel="noopener noreferrer";
+    const ic=d.createElement("span");ic.className="ic";ic.style.color=hit?hit[2]:"#2ee6c5";
+    const i=d.createElement("i");i.className=hit?"fa-brands fa-"+hit[1]:"fa-solid fa-globe";i.setAttribute("aria-hidden","true");
+    ic.appendChild(i);x.append(ic,l.t||h||u);nav.appendChild(x);
+  }
+}
+const TPL="\u003c!doctype html>\n\u003chtml lang=\"en\">\u003chead>\u003cmeta charset=\"utf-8\">\u003cmeta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">\n\u003ctitle>VISHU | My Links\u003c/title>\n\u003cmeta name=\"claude:search\" content=\"A link-in-bio page for VISHU. Animated 3D picture cards link to social media on a dark background with a particle orb that changes mode on each visit.\">\n\u003cstyle>\nbody{margin:0;min-height:100vh;overflow-x:hidden;background:#03040c;color:#fff;font:16px system-ui,sans-serif;text-align:center}\n#orb{position:fixed;inset:0;width:100%;height:100%;z-index:-1}\nmain{max-width:400px;margin:auto;padding:36px 22px;perspective:900px}\n.ph{width:120px;height:120px;margin:auto;perspective:600px}\n.ph div{width:100%;height:100%;border-radius:50%;display:grid;place-items:center;font-size:40px;font-weight:800;background:conic-gradient(#ff7a18,#d6249f,#4361ee,#2ec4b6,#ff7a18);box-shadow:0 18px 40px #d6249f66;animation:spin 5s ease-in-out infinite}\na{display:block;margin:22px 0;border-radius:24px;overflow:hidden;color:#fff;text-decoration:none;text-align:left;background:#14102acc;box-shadow:0 20px 35px #000a;transform-style:preserve-3d;transition:transform .2s;animation:in .8s var(--d) backwards}\na img{display:block;width:100%;height:auto}\na b,a span{display:block;padding:0 18px}a b{padding-top:12px;font-size:19px}a span{padding-bottom:14px;color:#c3bddd}\na:focus-visible{outline:3px solid #ffd54a}\n@keyframes in{from{opacity:0;transform:translateY(60px) rotateX(-55deg)}}\n@keyframes spin{0%,100%{transform:rotateY(-30deg)}50%{transform:rotateY(30deg) translateY(-8px)}}\n@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}\n.ph{width:130px;height:130px;margin:129px auto 120px}\n.ph div{box-shadow:0 0 30px #22d3ee,0 0 70px #7c3aed}\nh1{font-size:34px;margin:0;text-shadow:0 0 22px #22d3ee}\na{background:#0d1028b3;border:1px solid #67e8f955;box-shadow:0 0 24px #6d28d966;backdrop-filter:blur(10px)}\nnav{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:18px 0}\nnav a{width:calc((100% - 24px)/3);margin:0;padding:14px 0;text-align:center;font-size:13px;font-weight:600;border-radius:22px}\nnav i{display:block;font-style:normal;font-size:28px;margin-bottom:6px}\nnav .ic{display:block;height:34px;font-size:30px;margin-bottom:6px;padding:0}\n.ph{width:120px;height:120px;margin:84px auto 92px}\n.ph div{animation:none;background:#0b0d22;box-shadow:none}\nh1{font-size:28px}\nnav{display:block;margin:22px 0}\nnav a{display:flex;align-items:center;gap:14px;box-sizing:border-box;width:100%;margin:12px 0;padding:14px 20px;font-size:16px;border-radius:999px;background:#ffffff0f;border:1px solid #ffffff22;box-shadow:none}\nnav .ic{display:block;width:30px;height:26px;font-size:22px;margin:0;padding:0}\n.ph{margin:0 auto 16px}\nh1,main p{text-shadow:0 2px 10px #000}\nnav a{background:#07081acc}\n#status{font:12px ui-monospace,monospace;letter-spacing:5px;color:rgb(var(--c,255,30,45));margin-bottom:8px}\nnav a{backdrop-filter:none;opacity:.92;border-color:rgba(var(--c,255,30,45),.5);background:#07030a80}\nbody{background:#030103}\nnav a{animation:in .7s both}\nnav a:nth-child(2){animation-delay:.1s}nav a:nth-child(3){animation-delay:.2s}nav a:nth-child(4){animation-delay:.3s}nav a:nth-child(5){animation-delay:.4s}nav a:nth-child(n+6){animation-delay:.5s}\nnav .ic{animation:bob 2s ease-in-out infinite}\nnav a:nth-child(2n) .ic{animation-delay:.5s}nav a:nth-child(3n) .ic{animation-delay:1s}\nnav a:active{scale:.96}\n@keyframes bob{50%{transform:translateY(-4px) scale(1.18) rotate(-6deg)}}\n@media(prefers-reduced-motion:reduce){nav a,nav .ic{animation:none}}\n#status{display:none}\n\u003c/style>\u003cscript defer src=\"https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/js/brands.min.js\">\u003c/script>\n\u003cscript defer src=\"https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/js/solid.min.js\">\u003c/script>\n\u003cscript defer src=\"https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/js/fontawesome.min.js\">\u003c/script>\n\u003c/head>\u003cbody>\n\u003ccanvas id=\"orb\" aria-hidden=\"true\">\u003c/canvas>\n\u003cmain>\u003cdiv class=\"ph\" role=\"img\" aria-label=\"Sample profile photo\">\u003cdiv>VI\u003c/div>\u003c/div>\n\u003cdiv id=\"status\" role=\"status\">\u003c/div>\n\u003ch1>VISHU\u003c/h1>\u003cp>Content creator \u2022 Travel \u2022 Tech\u003c/p>\n\u003cnav>\n\u003ca href=\"https://www.instagram.com/\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"--d:0.0s\">\u003cspan class=\"ic\" style=\"color:#ff4f9a\">\u003ci class=\"fa-brands fa-instagram\" aria-hidden=\"true\">\u003c/i>\u003c/span>Instagram\u003c/a>\n\u003ca href=\"https://www.youtube.com/\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"--d:0.12s\">\u003cspan class=\"ic\" style=\"color:#ff3b3b\">\u003ci class=\"fa-brands fa-youtube\" aria-hidden=\"true\">\u003c/i>\u003c/span>YouTube\u003c/a>\n\u003ca href=\"https://www.facebook.com/\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"--d:0.24s\">\u003cspan class=\"ic\" style=\"color:#4a9bff\">\u003ci class=\"fa-brands fa-facebook\" aria-hidden=\"true\">\u003c/i>\u003c/span>Facebook\u003c/a>\n\u003ca href=\"https://github.com/\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"--d:0.36s\">\u003cspan class=\"ic\" style=\"color:#ffffff\">\u003ci class=\"fa-brands fa-github\" aria-hidden=\"true\">\u003c/i>\u003c/span>GitHub\u003c/a>\n\u003ca href=\"https://example.com/\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"--d:0.48s\">\u003cspan class=\"ic\" style=\"color:#2ee6c5\">\u003ci class=\"fa-solid fa-globe\" aria-hidden=\"true\">\u003c/i>\u003c/span>Meri Website\u003c/a>\n\u003c/nav>\n\u003c/main>\n\u003cscript>\nif(!matchMedia(\"(prefers-reduced-motion: reduce)\").matches)for(const c of document.querySelectorAll(\"a\")){\nc.onpointermove=e=>{const r=c.getBoundingClientRect();c.style.transform=`rotateY(${((e.clientX-r.left)/r.width-.5)*18}deg) rotateX(${(.5-(e.clientY-r.top)/r.height)*18}deg) scale(1.02)`};\nc.onpointerleave=c.onpointercancel=()=>c.style.transform=\"\";\n}\n\u003c/script>\u003cscript>\n\nconst screenCv = document.getElementById('orb'), view = screenCv.getContext('2d');\nconst cv = document.createElement('canvas'), ctx = cv.getContext('2d');\nconst TAU = Math.PI * 2;\nlet W, H, CX, CY, R;\n\nfunction resize(){\n  const d = Math.min(devicePixelRatio || 1, 1.25);\n  W = innerWidth; H = innerHeight;\n  cv.width = W * d; cv.height = H * d;\n  screenCv.width = cv.width; screenCv.height = cv.height;\n  ctx.setTransform(d,0,0,d,0,0);\n  CX = W/2; CY = H/2 - 10;\n  R = Math.min(W, H) * 0.23;\n}\naddEventListener('resize', resize); resize();\n\n/* ---------- STATES ---------- */\nconst STATES = {\n  idle:      {col:[255,30,45],  spin:.25, amp:.04, ring:.3, scale:1.00, text:'SYSTEM ONLINE'},\n  listening: {col:[0,225,255],  spin:.55, amp:.08, ring:.8, scale:.90,  text:'LISTENING...'},\n  thinking:  {col:[185,60,255], spin:2.2, amp:.10, ring:3.2,scale:.95,  text:'PROCESSING...'},\n  speaking:  {col:[255,85,10],  spin:.8,  amp:.16, ring:1.2,scale:1.08, text:'SPEAKING...'}\n};\nlet state = 'idle';\nconst cur = {col:[...STATES.idle.col], spin:.25, amp:.04, ring:.3, scale:1};\nconst mix = {idle:1, listening:0, thinking:0, speaking:0}; // smooth crossfade\n\nfunction setState(s){\n  if(!STATES[s]) return;\n  state = s;\n  document.getElementById('status').textContent = STATES[s].text;\n  document.querySelectorAll('button[data-s]').forEach(b => b.classList.toggle('on', b.dataset.s === s));\n}\n\n/* ---------- AUDIO LEVEL ---------- */\nlet level = 0, extLevel = 0, extTime = -1e9, analyser = null, micData, audioCtx, micStream;\nfunction setLevel(v){ extLevel = Math.max(0, Math.min(1, v)); extTime = performance.now(); }\n\nfunction targetLevel(now, t){\n  if(now - extTime \u003c 250) return extLevel;\n  if(analyser && state === 'listening'){\n    analyser.getByteTimeDomainData(micData);\n    let s = 0; for(const v of micData){ const x = (v-128)/128; s += x*x; }\n    return Math.min(1, Math.sqrt(s/micData.length) * 5);\n  }\n  // demo (fake) level\n  if(state === 'speaking') return Math.min(1, Math.abs(Math.sin(t*7.3)*Math.sin(t*2.9)) * .9 + Math.random()*.25);\n  if(state === 'listening') return .2 + .2*Math.abs(Math.sin(t*3.1)*Math.sin(t*1.3));\n  if(state === 'thinking') return .25;\n  return .08 + .05*Math.sin(t*1.6);\n}\n\n/* ---------- SHAPE BADALNE WALE PARTICLES ---------- */\nconst N=900;\nconst P=Array.from({length:N},(_,i)=>{\n  const y=1-(i/(N-1))*2, r=Math.sqrt(1-y*y), a=i*2.39996;\n  return {sx:Math.cos(a)*r, sy:y, sz:Math.sin(a)*r,\n          band:i%24, k:(i/24|0)/(N/24), j:Math.random(), ring:i%3, u:((i/3|0)/(N/3))*TAU*23};\n});\nconst rgba=(a,w=0)=>`rgba(${cur.col.map(v=>v+(255-v)*w|0).join(',')},${a})`;\nconst rx=(p,a)=>{const c=Math.cos(a),s=Math.sin(a);return [p[0],p[1]*c-p[2]*s,p[1]*s+p[2]*c]};\nconst ry=(p,a)=>{const c=Math.cos(a),s=Math.sin(a);return [p[0]*c-p[2]*s,p[1],p[0]*s+p[2]*c]};\nconst rz=(p,a)=>{const c=Math.cos(a),s=Math.sin(a);return [p[0]*c-p[1]*s,p[0]*s+p[1]*c,p[2]]};\n\n/* 1. IDLE: uljhi hui gaanth (torus knot) */\nfunction knot(p,t,i){\n  const u=i/N*TAU, v=p.j*TAU, tube=.11+.03*Math.sin(u*9-t*4);\n  const rr=.82+.34*Math.cos(3*u);\n  return ry(rx([rr*Math.cos(2*u)+tube*Math.cos(v+u*5), rr*Math.sin(2*u)+tube*Math.sin(v+u*5),\n                .48*Math.sin(3*u)+tube*Math.sin(v*2)], Math.sin(t*.4)*.5), t*.35);\n}\n/* 2. LISTENING: bhanwar, jo sab andar khinchta hai */\nfunction vortex(p,t){\n  const k=((p.k-t*.16)%1+1)%1;                       // 1 = bahar, 0 = andar\n  const r=.12+k*k*1.35, a=p.band/8*TAU+(1-k)*7+t*.9;\n  const y=-.75+Math.pow(k,.55)*1.15+Math.sin(k*22+t*8)*level*.16*k;\n  return rx([Math.cos(a)*r, -y*.85, Math.sin(a)*r], -.55);\n}\n/* 3. THINKING: 4D cube (tesseract) */\nconst V4=Array.from({length:16},(_,n)=>[n&1?1:-1,n&2?1:-1,n&4?1:-1,n&8?1:-1]), EDGES=[];\nfor(let a=0;a\u003c16;a++)for(const bit of [1,2,4,8]) if(!(a&bit)) EDGES.push([a,a|bit]);\nfunction tesseract(p,t,i){\n  const [a,b]=EDGES[i%32], per=Math.floor(N/32), f=((i/32|0)/per + t*.12)%1;\n  let [x,y,z,w]=V4[a].map((v,n)=>v+(V4[b][n]-v)*f);\n  const c=Math.cos(t*.9), s=Math.sin(t*.9);\n  [x,w]=[x*c-w*s, x*s+w*c]; [y,z]=[y*Math.cos(t*.5)-z*Math.sin(t*.5), y*Math.sin(t*.5)+z*Math.cos(t*.5)];\n  const k=1.9/(3-w), g=.011*(p.j-.5)*6;\n  return ry(rx([x*k+g, y*k+g, z*k], .35), t*.45);\n}\n/* 4. SPEAKING: awaaz ki leherdaar parat (waveform globe) */\nfunction waves3d(p,t){\n  const lay=p.band%15, lat=(lay/14-.5)*2;\n  const a=p.k*TAU+lay*.2+t*(lay%2?.5:-.5);\n  const env=Math.sqrt(Math.max(0,1-lat*lat*.85));\n  const n=Math.sin(a*5+t*11+lay)*Math.sin(a*3-t*7+lay*.7);\n  const r=env*(.95+n*level*.5);\n  const q=[Math.cos(a)*r, lat*.95+Math.sin(a*7+t*9)*level*.09, Math.sin(a)*r];\n  return rx(q,.25);\n}\nconst SHAPES={idle:knot,listening:vortex,thinking:tesseract,speaking:waves3d};\nconst pos=P.map(p=>[p.sx*3,p.sy*3,p.sz*3]);   // shuru mein bikhre hue\n\nfunction circle(r,a,w){ctx.strokeStyle=rgba(a);ctx.lineWidth=w;ctx.beginPath();ctx.arc(CX,CY,Math.max(0,r),0,TAU);ctx.stroke()}\nfunction arcs(r,n,len,rot,a,w){ctx.strokeStyle=rgba(a);ctx.lineWidth=w;\n  for(let i=0;i\u003cn;i++){const s=rot+i*TAU/n;ctx.beginPath();ctx.arc(CX,CY,r,s,s+len);ctx.stroke()}}\n\nconst b1=document.createElement('canvas'), b2=document.createElement('canvas');\nlet glowOn=false, slow=0, frames=0;\nfunction present(){\n  view.globalCompositeOperation='copy'; view.drawImage(cv,0,0);\n  if(!glowOn) return;\n  for(const [b,div,a] of [[b1,4,.22],[b2,14,.3+level*.15]]){\n    const w=Math.max(1,cv.width/div|0), h=Math.max(1,cv.height/div|0);\n    if(b.width!==w||b.height!==h){b.width=w;b.height=h}\n    const x=b.getContext('2d'); x.globalCompositeOperation='copy'; x.drawImage(b===b1?cv:b1,0,0,w,h);\n    view.globalCompositeOperation='lighter'; view.globalAlpha=a; view.drawImage(b,0,0,cv.width,cv.height); view.globalAlpha=1;\n  }\n}\n\n/* do 3D orbit jin par comet daudte hain */\nfunction orbits(t){\n  for(let o=0;o\u003c2;o++){\n    const at=a=>{let q=[Math.cos(a)*1.5,0,Math.sin(a)*1.5];\n      q=rz(rx(q,(o?-.42:.42)+Math.sin(t*.5+o)*.15+tiltY),o?-.55:.55); const k=3.2/(3.2-q[2]*.8);\n      return [CX+q[0]*R*k, CY+q[1]*R*k, (q[2]+1.5)/3, k]};\n    for(let c=0;c\u003c2;c++){\n      const head=ringRot*(o?-1.3:1.1)+c*Math.PI+o;\n      let prevPt=at(head);\n      for(let i=1;i\u003c34;i++){\n        const q=at(head-(o?-1:1)*i*.045), f=1-i/34;\n        ctx.strokeStyle=rgba(f*(.2+q[2]*.8),f*.5); ctx.lineWidth=f*3.2*q[3];\n        ctx.beginPath();ctx.moveTo(prevPt[0],prevPt[1]);ctx.lineTo(q[0],q[1]);ctx.stroke(); prevPt=q;\n      }\n      const h=at(head); ctx.fillStyle=`rgba(255,255,255,${.35+h[2]*.6})`;\n      ctx.beginPath();ctx.arc(h[0],h[1],2.6*h[3],0,TAU);ctx.fill();\n    }\n  }\n}\n\n/* core se particles tak bijli */\nfunction beams(t){\n  const power=state==='thinking'?.8:state==='speaking'?Math.max(0,level-.3)*1.4:state==='listening'?level*.8:.12;\n  for(let n=0;n\u003c10;n++){\n    if(Math.random()>power) continue;\n    const i=(Math.random()*N)|0, q=screen[i];\n    ctx.beginPath();ctx.moveTo(CX,CY);\n    for(let j=1;j\u003c6;j++){const f=j/6, jit=R*.11*Math.sin(f*Math.PI);\n      ctx.lineTo(CX+(q[0]-CX)*f+(Math.random()-.5)*jit, CY+(q[1]-CY)*f+(Math.random()-.5)*jit)}\n    ctx.lineTo(q[0],q[1]);\n    ctx.strokeStyle=rgba(.5,.3);ctx.lineWidth=1.6;ctx.stroke();\n    ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=.6;ctx.stroke();\n  }\n}\n\nconst screen=Array.from({length:N},()=>[0,0]);\nlet tiltX=0,tiltY=0,mx=0,my=0;\naddEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5});\nscreenCv.addEventListener('pointerdown',()=>{   // tap: dhamaka, phir wapas judo\n  burst=1;\n  for(const c of pos){const f=1.7+Math.random()*1.3;c[0]*=f;c[1]*=f;c[2]*=f}\n});\n\nlet ringRot=0,last=performance.now(),burst=1;\nlet prev=state;\nfunction frame(now){\n  const raw=(now-last)/1000, dt=Math.min(.05,raw);last=now;\n  if(raw>.028&&raw\u003c.5)slow++;\n  if(++frames===90){if(slow>45)glowOn=false;frames=slow=0}   // slow phone par glow band\n  const t=now/1000,S=STATES[state],k=1-Math.exp(-dt*5);\n  for(let i=0;i\u003c3;i++)cur.col[i]+=(S.col[i]-cur.col[i])*k;\n  cur.ring+=(S.ring-cur.ring)*k;\n  level+=(targetLevel(now,t)-level)*(1-Math.exp(-dt*16));\n  ringRot+=dt*cur.ring;\n  tiltX+=(mx*1.1-tiltX)*k; tiltY+=(my*.8-tiltY)*k;\n  if(state!==prev){burst=1;prev=state}\n  burst=Math.max(0,burst-dt*1.6);\n  if(frames%15===0)document.documentElement.style.setProperty('--c',cur.col.map(v=>v|0).join(','));\n\n  ctx.globalCompositeOperation='source-over';\n  ctx.fillStyle='rgba(3,1,3,.34)';ctx.fillRect(0,0,W,H);\n  ctx.globalCompositeOperation='lighter';\n  const g=ctx.createRadialGradient(CX,CY,0,CX,CY,R*2.2);\n  g.addColorStop(0,rgba(.11+level*.09));g.addColorStop(.4,rgba(.03));g.addColorStop(1,rgba(0));\n  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);\n\n  /* particles naye aakaar ki taraf udte hain */\n  const shape=SHAPES[state], follow=1-Math.exp(-dt*(3+9*(1-burst)));\n  for(let i=0;i\u003cN;i++){\n    const p=P[i], to=rx(ry(shape(p,t,i),tiltX),tiltY), c=pos[i];\n    const swirl=burst*burst*(p.j-.5)*.35;\n    const jump=state==='listening'&&Math.hypot(to[0]-c[0],to[1]-c[1],to[2]-c[2])>.9&&burst\u003c.3;\n    for(let n=0;n\u003c3;n++)c[n]+=(to[n]-c[n])*(jump?1:follow*(.35+p.j*.65));\n    const x=c[0]-c[2]*swirl*.3, y=c[1]+swirl*.3, z=c[2];\n    const persp=3.2/(3.2-z*.8), depth=Math.min(1,Math.max(0,(z+1.2)/2.4));\n    const size=(.9+depth*1.6)*persp*(p.j>.965?2.2:1);\n    ctx.fillStyle=p.j>.965?rgba(.5+depth*.5,.85):rgba(.4+depth*.6,depth*.25);\n    let X=CX+x*R*persp, Y=CY+y*R*persp;\n    if(i%5\u003c3){const a=i*.618034%1, b=i*.414214%1;\n      X=((a+Math.sin(t*.15+i)*.04+1)%1)*W; Y=((b-t*(.008+p.j*.02))%1+1)%1*H;} screen[i][0]=X; screen[i][1]=Y;\n    ctx.fillRect(X-size/2,Y-size/2,size,size);\n  }\n\n  orbits(t); if(state!=='idle') beams(t);\n\n  /* reactor core */\n  const core=R*(.1+level*.06)*(1+.05*Math.sin(t*3));\n  const cg=ctx.createRadialGradient(CX,CY,0,CX,CY,core*2.6);\n  cg.addColorStop(0,'rgba(255,255,255,.95)');cg.addColorStop(.2,rgba(.8,.35));cg.addColorStop(1,rgba(0));\n  ctx.fillStyle=cg;ctx.beginPath();ctx.arc(CX,CY,core*2.6,0,TAU);ctx.fill();\n  for(const [m,dir,a] of [[1.25,1,.9],[1.75,-.7,.5]]){\n    ctx.strokeStyle=rgba(a,.3);ctx.lineWidth=1.5;ctx.beginPath();\n    for(let i=0;i\u003c=6;i++){const an=i*TAU/6+ringRot*dir,r=core*m;ctx[i?'lineTo':'moveTo'](CX+Math.cos(an)*r,CY+Math.sin(an)*r)}\n    ctx.stroke();\n  }\n\n  /* HUD */\n  arcs(R*1.72,3,1.45,ringRot*.35,.75,3);\n  arcs(R*1.72,3,.18,ringRot*.35+1.68,.4,7);\n  arcs(R*1.62,12,.22,-ringRot*.6,.28,1.5);\n  circle(R*1.83,.18,1);\n  ctx.lineWidth=1;\n  for(let i=0;i\u003c90;i++){\n    const a=i*TAU/90-ringRot*.12;\n    const h=4+(i%5?0:5)+level*R*.22*Math.abs(Math.sin(i*.9+t*8))*(state==='speaking'||state==='listening'?1:0);\n    ctx.strokeStyle=rgba(.45);ctx.beginPath();\n    ctx.moveTo(CX+Math.cos(a)*R*1.86,CY+Math.sin(a)*R*1.86);\n    ctx.lineTo(CX+Math.cos(a)*(R*1.86+h),CY+Math.sin(a)*(R*1.86+h));ctx.stroke();\n  }\n  if(burst>0) circle(R*(.2+(1-burst)*2),burst*.8,1+burst*5);   // state badalne par shockwave\n\n  present();\n  requestAnimationFrame(frame);\n}\n\n/* ---------- CONTROLS + API ---------- */\ndocument.querySelectorAll('button[data-s]').forEach(b => b.onclick = () => setState(b.dataset.s));\naddEventListener('keydown', e => {\n  const s = ['idle','listening','thinking','speaking'][+e.key - 1];\n  if(s) setState(s);\n});\n\n// Apne assistant se ise call karo:\nwindow.ULTRON = { setState, setLevel };\n\nconst names=Object.keys(STATES);\nlet last_i=-1;try{last_i=names.indexOf(localStorage.getItem('orbState'))}catch(e){}\nconst pick=names[last_i\u003c0?Math.random()*names.length|0:(last_i+1)%names.length];\ntry{localStorage.setItem('orbState',pick)}catch(e){}\nsetState(pick);\nrequestAnimationFrame(frame);\n\u003c/script>\n\u003c/body>\u003c/html>";
+function page(){
+  const d=new DOMParser().parseFromString(TPL,"text/html");
+  render(d,data);d.querySelector("main small")?.remove();
+  return "<!doctype html>"+d.documentElement.outerHTML;
+}
+function update(){
+  $("pv").srcdoc=page();
+  try{localStorage.setItem("bio",JSON.stringify(data))}catch(e){}
+}
+function rows(){
+  $("links").textContent="";
+  data.links.forEach((l,n)=>{
+    const box=document.createElement("div");box.className="row";
+    for(const [key,hint] of [["t","Button ka naam"],["u","Link (https://...)"]]){
+      const i=document.createElement("input");
+      i.value=l[key];i.placeholder=hint;i.setAttribute("aria-label",hint+" "+(n+1));
+      i.oninput=()=>{l[key]=i.value;update()};
+      box.appendChild(i);
+    }
+    const b=document.createElement("button");b.type="button";b.textContent="Hatayein";
+    b.onclick=()=>{data.links.splice(n,1);rows();update()};
+    box.appendChild(b);$("links").appendChild(box);
+  });
+}
+for(const k of ["name","bio"]){$(k).value=data[k];$(k).oninput=()=>{data[k]=$(k).value;update()}}
+$("photo").onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const img=new Image(),src=URL.createObjectURL(f);
+  img.onload=()=>{
+    const c=document.createElement("canvas"),s=Math.min(img.width,img.height);
+    c.width=c.height=400;
+    c.getContext("2d").drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,400,400);
+    data.photo=c.toDataURL("image/jpeg",.85);URL.revokeObjectURL(src);$("msg").textContent="Photo add ho gayi.";update();
+  };
+  img.onerror=()=>{$("msg").textContent="Ye photo nahi khuli. JPG ya PNG chunein."};
+  img.src=src;
+};
+if(data.photo.startsWith("https:"))$("purl").value=data.photo;
+$("purl").onchange=()=>{
+  const v=$("purl").value.trim();
+  if(!v){data.photo="";$("msg").textContent="Photo hata di.";update();return}
+  if(!/^https:\/\//i.test(v)){$("msg").textContent="URL https:// se shuru hona chahiye.";return}
+  const t=new Image();
+  t.onload=()=>{data.photo=v;$("photo").value="";$("msg").textContent="Photo add ho gayi.";update()};
+  t.onerror=()=>{$("msg").textContent="Is URL se photo nahi khuli. Seedha image ka link daalein."};
+  t.src=v;
+};
+$("add").onclick=()=>{data.links.push({t:"",u:""});rows();update()};
+function fillX(){
+  data.x=data.x||{};
+  for(const k of ["ann","live","liveUrl","video","gameid","share","count"]){
+    const i=$("x_"+k),c=i.type==="checkbox";
+    if(c)i.checked=!!data.x[k];else i.value=data.x[k]||"";
+    i.oninput=()=>{data.x[k]=c?i.checked:i.value.trim();update()};
+  }
+}
+fillX();
+fetch("https://bio-website-d0ef0-default-rtdb.firebaseio.com/clicks.json").then(r=>r.ok?r.json():null).then(j=>{if(j)$("clicks").textContent="Clicks:\n"+Object.entries(j).map(([k,v])=>k+": "+v).join("\n")}).catch(()=>{});
+rows();update();
+for(const [n,dom,ic,col] of [["Instagram", "instagram.com", "instagram", "#ff4f9a"], ["YouTube", "youtube.com", "youtube", "#ff3b3b"], ["Facebook", "facebook.com", "facebook", "#4a9bff"], ["WhatsApp", "wa.me", "whatsapp", "#25d366"], ["Telegram", "t.me", "telegram", "#2aabee"], ["Snapchat", "snapchat.com", "snapchat", "#fffc00"], ["X", "x.com", "x-twitter", "#ffffff"], ["Threads", "threads.net", "threads", "#ffffff"], ["TikTok", "tiktok.com", "tiktok", "#69c9d0"], ["LinkedIn", "linkedin.com", "linkedin", "#3b9be8"], ["GitHub", "github.com", "github", "#ffffff"], ["Discord", "discord.gg", "discord", "#7983f5"], ["Twitch", "twitch.tv", "twitch", "#a970ff"], ["Pinterest", "pinterest.com", "pinterest", "#ff4d5e"], ["Reddit", "reddit.com", "reddit", "#ff6a33"], ["Spotify", "spotify.com", "spotify", "#1ed760"], ["SoundCloud", "soundcloud.com", "soundcloud", "#ff7a1a"], ["Medium", "medium.com", "medium", "#ffffff"], ["Quora", "quora.com", "quora", "#ff6b63"], ["Behance", "behance.net", "behance", "#4d86ff"], ["Dribbble", "dribbble.com", "dribbble", "#ea4c89"]]){
+  const b=document.createElement("button");b.type="button";
+  const i=document.createElement("i");i.className="fa-brands fa-"+ic;i.style.color=col;i.setAttribute("aria-hidden","true");
+  b.append(i,n);
+  b.onclick=()=>{data.links.push({t:n,u:"https://"+dom+"/"});rows();update();$("links").lastChild.querySelectorAll("input")[1].focus();$("msg").textContent=n+" add ho gaya. Apna username link ke aakhir mein jodein."};
+  $("quick").appendChild(b);
+}
+</script>
+<script>
+(()=>{
+
+
+const screenCv = document.getElementById('orb'), view = screenCv.getContext('2d');
+const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+const TAU = Math.PI * 2;
+let W, H, CX, CY, R;
+
+function resize(){
+  const d = Math.min(devicePixelRatio || 1, 1.25);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * d; cv.height = H * d;
+  screenCv.width = cv.width; screenCv.height = cv.height;
+  ctx.setTransform(d,0,0,d,0,0);
+  CX = W/2; CY = H/2 - 10;
+  R = Math.min(W, H) * 0.23;
+}
+addEventListener('resize', resize); resize();
+
+/* ---------- STATES ---------- */
+const STATES = {
+  idle:      {col:[255,30,45],  spin:.25, amp:.04, ring:.3, scale:1.00, text:'SYSTEM ONLINE'},
+  listening: {col:[0,225,255],  spin:.55, amp:.08, ring:.8, scale:.90,  text:'LISTENING...'},
+  thinking:  {col:[185,60,255], spin:2.2, amp:.10, ring:3.2,scale:.95,  text:'PROCESSING...'},
+  speaking:  {col:[255,85,10],  spin:.8,  amp:.16, ring:1.2,scale:1.08, text:'SPEAKING...'}
+};
+let state = 'idle';
+const cur = {col:[...STATES.idle.col], spin:.25, amp:.04, ring:.3, scale:1};
+const mix = {idle:1, listening:0, thinking:0, speaking:0}; // smooth crossfade
+
+function setState(s){
+  if(!STATES[s]) return;
+  state = s;
+  document.getElementById('status').textContent = STATES[s].text;
+  document.querySelectorAll('button[data-s]').forEach(b => b.classList.toggle('on', b.dataset.s === s));
+}
+
+/* ---------- AUDIO LEVEL ---------- */
+let level = 0, extLevel = 0, extTime = -1e9, analyser = null, micData, audioCtx, micStream;
+function setLevel(v){ extLevel = Math.max(0, Math.min(1, v)); extTime = performance.now(); }
+
+function targetLevel(now, t){
+  if(now - extTime < 250) return extLevel;
+  if(analyser && state === 'listening'){
+    analyser.getByteTimeDomainData(micData);
+    let s = 0; for(const v of micData){ const x = (v-128)/128; s += x*x; }
+    return Math.min(1, Math.sqrt(s/micData.length) * 5);
+  }
+  // demo (fake) level
+  if(state === 'speaking') return Math.min(1, Math.abs(Math.sin(t*7.3)*Math.sin(t*2.9)) * .9 + Math.random()*.25);
+  if(state === 'listening') return .2 + .2*Math.abs(Math.sin(t*3.1)*Math.sin(t*1.3));
+  if(state === 'thinking') return .25;
+  return .08 + .05*Math.sin(t*1.6);
+}
+
+/* ---------- SHAPE BADALNE WALE PARTICLES ---------- */
+const N=900;
+const P=Array.from({length:N},(_,i)=>{
+  const y=1-(i/(N-1))*2, r=Math.sqrt(1-y*y), a=i*2.39996;
+  return {sx:Math.cos(a)*r, sy:y, sz:Math.sin(a)*r,
+          band:i%24, k:(i/24|0)/(N/24), j:Math.random(), ring:i%3, u:((i/3|0)/(N/3))*TAU*23};
+});
+const rgba=(a,w=0)=>`rgba(${cur.col.map(v=>v+(255-v)*w|0).join(',')},${a})`;
+const rx=(p,a)=>{const c=Math.cos(a),s=Math.sin(a);return [p[0],p[1]*c-p[2]*s,p[1]*s+p[2]*c]};
+const ry=(p,a)=>{const c=Math.cos(a),s=Math.sin(a);return [p[0]*c-p[2]*s,p[1],p[0]*s+p[2]*c]};
+const rz=(p,a)=>{const c=Math.cos(a),s=Math.sin(a);return [p[0]*c-p[1]*s,p[0]*s+p[1]*c,p[2]]};
+
+/* 1. IDLE: uljhi hui gaanth (torus knot) */
+function knot(p,t,i){
+  const u=i/N*TAU, v=p.j*TAU, tube=.11+.03*Math.sin(u*9-t*4);
+  const rr=.82+.34*Math.cos(3*u);
+  return ry(rx([rr*Math.cos(2*u)+tube*Math.cos(v+u*5), rr*Math.sin(2*u)+tube*Math.sin(v+u*5),
+                .48*Math.sin(3*u)+tube*Math.sin(v*2)], Math.sin(t*.4)*.5), t*.35);
+}
+/* 2. LISTENING: bhanwar, jo sab andar khinchta hai */
+function vortex(p,t){
+  const k=((p.k-t*.16)%1+1)%1;                       // 1 = bahar, 0 = andar
+  const r=.12+k*k*1.35, a=p.band/8*TAU+(1-k)*7+t*.9;
+  const y=-.75+Math.pow(k,.55)*1.15+Math.sin(k*22+t*8)*level*.16*k;
+  return rx([Math.cos(a)*r, -y*.85, Math.sin(a)*r], -.55);
+}
+/* 3. THINKING: 4D cube (tesseract) */
+const V4=Array.from({length:16},(_,n)=>[n&1?1:-1,n&2?1:-1,n&4?1:-1,n&8?1:-1]), EDGES=[];
+for(let a=0;a<16;a++)for(const bit of [1,2,4,8]) if(!(a&bit)) EDGES.push([a,a|bit]);
+function tesseract(p,t,i){
+  const [a,b]=EDGES[i%32], per=Math.floor(N/32), f=((i/32|0)/per + t*.12)%1;
+  let [x,y,z,w]=V4[a].map((v,n)=>v+(V4[b][n]-v)*f);
+  const c=Math.cos(t*.9), s=Math.sin(t*.9);
+  [x,w]=[x*c-w*s, x*s+w*c]; [y,z]=[y*Math.cos(t*.5)-z*Math.sin(t*.5), y*Math.sin(t*.5)+z*Math.cos(t*.5)];
+  const k=1.9/(3-w), g=.011*(p.j-.5)*6;
+  return ry(rx([x*k+g, y*k+g, z*k], .35), t*.45);
+}
+/* 4. SPEAKING: awaaz ki leherdaar parat (waveform globe) */
+function waves3d(p,t){
+  const lay=p.band%15, lat=(lay/14-.5)*2;
+  const a=p.k*TAU+lay*.2+t*(lay%2?.5:-.5);
+  const env=Math.sqrt(Math.max(0,1-lat*lat*.85));
+  const n=Math.sin(a*5+t*11+lay)*Math.sin(a*3-t*7+lay*.7);
+  const r=env*(.95+n*level*.5);
+  const q=[Math.cos(a)*r, lat*.95+Math.sin(a*7+t*9)*level*.09, Math.sin(a)*r];
+  return rx(q,.25);
+}
+const SHAPES={idle:knot,listening:vortex,thinking:tesseract,speaking:waves3d};
+const pos=P.map(p=>[p.sx*3,p.sy*3,p.sz*3]);   // shuru mein bikhre hue
+
+function circle(r,a,w){ctx.strokeStyle=rgba(a);ctx.lineWidth=w;ctx.beginPath();ctx.arc(CX,CY,Math.max(0,r),0,TAU);ctx.stroke()}
+function arcs(r,n,len,rot,a,w){ctx.strokeStyle=rgba(a);ctx.lineWidth=w;
+  for(let i=0;i<n;i++){const s=rot+i*TAU/n;ctx.beginPath();ctx.arc(CX,CY,r,s,s+len);ctx.stroke()}}
+
+const b1=document.createElement('canvas'), b2=document.createElement('canvas');
+let glowOn=false, slow=0, frames=0;
+function present(){
+  view.globalCompositeOperation='copy'; view.drawImage(cv,0,0);
+  if(!glowOn) return;
+  for(const [b,div,a] of [[b1,4,.22],[b2,14,.3+level*.15]]){
+    const w=Math.max(1,cv.width/div|0), h=Math.max(1,cv.height/div|0);
+    if(b.width!==w||b.height!==h){b.width=w;b.height=h}
+    const x=b.getContext('2d'); x.globalCompositeOperation='copy'; x.drawImage(b===b1?cv:b1,0,0,w,h);
+    view.globalCompositeOperation='lighter'; view.globalAlpha=a; view.drawImage(b,0,0,cv.width,cv.height); view.globalAlpha=1;
+  }
+}
+
+/* do 3D orbit jin par comet daudte hain */
+function orbits(t){
+  for(let o=0;o<2;o++){
+    const at=a=>{let q=[Math.cos(a)*1.5,0,Math.sin(a)*1.5];
+      q=rz(rx(q,(o?-.42:.42)+Math.sin(t*.5+o)*.15+tiltY),o?-.55:.55); const k=3.2/(3.2-q[2]*.8);
+      return [CX+q[0]*R*k, CY+q[1]*R*k, (q[2]+1.5)/3, k]};
+    for(let c=0;c<2;c++){
+      const head=ringRot*(o?-1.3:1.1)+c*Math.PI+o;
+      let prevPt=at(head);
+      for(let i=1;i<34;i++){
+        const q=at(head-(o?-1:1)*i*.045), f=1-i/34;
+        ctx.strokeStyle=rgba(f*(.2+q[2]*.8),f*.5); ctx.lineWidth=f*3.2*q[3];
+        ctx.beginPath();ctx.moveTo(prevPt[0],prevPt[1]);ctx.lineTo(q[0],q[1]);ctx.stroke(); prevPt=q;
+      }
+      const h=at(head); ctx.fillStyle=`rgba(255,255,255,${.35+h[2]*.6})`;
+      ctx.beginPath();ctx.arc(h[0],h[1],2.6*h[3],0,TAU);ctx.fill();
+    }
+  }
+}
+
+/* core se particles tak bijli */
+function beams(t){
+  const power=state==='thinking'?.8:state==='speaking'?Math.max(0,level-.3)*1.4:state==='listening'?level*.8:.12;
+  for(let n=0;n<10;n++){
+    if(Math.random()>power) continue;
+    const i=(Math.random()*N)|0, q=screen[i];
+    ctx.beginPath();ctx.moveTo(CX,CY);
+    for(let j=1;j<6;j++){const f=j/6, jit=R*.11*Math.sin(f*Math.PI);
+      ctx.lineTo(CX+(q[0]-CX)*f+(Math.random()-.5)*jit, CY+(q[1]-CY)*f+(Math.random()-.5)*jit)}
+    ctx.lineTo(q[0],q[1]);
+    ctx.strokeStyle=rgba(.5,.3);ctx.lineWidth=1.6;ctx.stroke();
+    ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=.6;ctx.stroke();
+  }
+}
+
+const screen=Array.from({length:N},()=>[0,0]);
+let tiltX=0,tiltY=0,mx=0,my=0;
+addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5});
+screenCv.addEventListener('pointerdown',()=>{   // tap: dhamaka, phir wapas judo
+  burst=1;
+  for(const c of pos){const f=1.7+Math.random()*1.3;c[0]*=f;c[1]*=f;c[2]*=f}
+});
+
+let ringRot=0,last=performance.now(),burst=1;
+let prev=state;
+function frame(now){
+  const raw=(now-last)/1000, dt=Math.min(.05,raw);last=now;
+  if(raw>.028&&raw<.5)slow++;
+  if(++frames===90){if(slow>45)glowOn=false;frames=slow=0}   // slow phone par glow band
+  const t=now/1000,S=STATES[state],k=1-Math.exp(-dt*5);
+  for(let i=0;i<3;i++)cur.col[i]+=(S.col[i]-cur.col[i])*k;
+  cur.ring+=(S.ring-cur.ring)*k;
+  level+=(targetLevel(now,t)-level)*(1-Math.exp(-dt*16));
+  ringRot+=dt*cur.ring;
+  tiltX+=(mx*1.1-tiltX)*k; tiltY+=(my*.8-tiltY)*k;
+  if(state!==prev){burst=1;prev=state}
+  burst=Math.max(0,burst-dt*1.6);
+  if(frames%15===0)document.documentElement.style.setProperty('--c',cur.col.map(v=>v|0).join(','));
+
+  ctx.globalCompositeOperation='source-over';
+  ctx.fillStyle='rgba(3,1,3,.34)';ctx.fillRect(0,0,W,H);
+  ctx.globalCompositeOperation='lighter';
+  const g=ctx.createRadialGradient(CX,CY,0,CX,CY,R*2.2);
+  g.addColorStop(0,rgba(.11+level*.09));g.addColorStop(.4,rgba(.03));g.addColorStop(1,rgba(0));
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+
+  /* particles naye aakaar ki taraf udte hain */
+  const shape=SHAPES[state], follow=1-Math.exp(-dt*(3+9*(1-burst)));
+  for(let i=0;i<N;i++){
+    const p=P[i], to=rx(ry(shape(p,t,i),tiltX),tiltY), c=pos[i];
+    const swirl=burst*burst*(p.j-.5)*.35;
+    const jump=state==='listening'&&Math.hypot(to[0]-c[0],to[1]-c[1],to[2]-c[2])>.9&&burst<.3;
+    for(let n=0;n<3;n++)c[n]+=(to[n]-c[n])*(jump?1:follow*(.35+p.j*.65));
+    const x=c[0]-c[2]*swirl*.3, y=c[1]+swirl*.3, z=c[2];
+    const persp=3.2/(3.2-z*.8), depth=Math.min(1,Math.max(0,(z+1.2)/2.4));
+    const size=(.9+depth*1.6)*persp*(p.j>.965?2.2:1);
+    ctx.fillStyle=p.j>.965?rgba(.5+depth*.5,.85):rgba(.4+depth*.6,depth*.25);
+    let X=CX+x*R*persp, Y=CY+y*R*persp;
+    if(i%5<3){const a=i*.618034%1, b=i*.414214%1;
+      X=((a+Math.sin(t*.15+i)*.04+1)%1)*W; Y=((b-t*(.008+p.j*.02))%1+1)%1*H;} screen[i][0]=X; screen[i][1]=Y;
+    ctx.fillRect(X-size/2,Y-size/2,size,size);
+  }
+
+  orbits(t); if(state!=='idle') beams(t);
+
+  /* reactor core */
+  const core=R*(.1+level*.06)*(1+.05*Math.sin(t*3));
+  const cg=ctx.createRadialGradient(CX,CY,0,CX,CY,core*2.6);
+  cg.addColorStop(0,'rgba(255,255,255,.95)');cg.addColorStop(.2,rgba(.8,.35));cg.addColorStop(1,rgba(0));
+  ctx.fillStyle=cg;ctx.beginPath();ctx.arc(CX,CY,core*2.6,0,TAU);ctx.fill();
+  for(const [m,dir,a] of [[1.25,1,.9],[1.75,-.7,.5]]){
+    ctx.strokeStyle=rgba(a,.3);ctx.lineWidth=1.5;ctx.beginPath();
+    for(let i=0;i<=6;i++){const an=i*TAU/6+ringRot*dir,r=core*m;ctx[i?'lineTo':'moveTo'](CX+Math.cos(an)*r,CY+Math.sin(an)*r)}
+    ctx.stroke();
+  }
+
+  /* HUD */
+  arcs(R*1.72,3,1.45,ringRot*.35,.75,3);
+  arcs(R*1.72,3,.18,ringRot*.35+1.68,.4,7);
+  arcs(R*1.62,12,.22,-ringRot*.6,.28,1.5);
+  circle(R*1.83,.18,1);
+  ctx.lineWidth=1;
+  for(let i=0;i<90;i++){
+    const a=i*TAU/90-ringRot*.12;
+    const h=4+(i%5?0:5)+level*R*.22*Math.abs(Math.sin(i*.9+t*8))*(state==='speaking'||state==='listening'?1:0);
+    ctx.strokeStyle=rgba(.45);ctx.beginPath();
+    ctx.moveTo(CX+Math.cos(a)*R*1.86,CY+Math.sin(a)*R*1.86);
+    ctx.lineTo(CX+Math.cos(a)*(R*1.86+h),CY+Math.sin(a)*(R*1.86+h));ctx.stroke();
+  }
+  if(burst>0) circle(R*(.2+(1-burst)*2),burst*.8,1+burst*5);   // state badalne par shockwave
+
+  present();
+  requestAnimationFrame(frame);
+}
+
+/* ---------- CONTROLS + API ---------- */
+document.querySelectorAll('button[data-s]').forEach(b => b.onclick = () => setState(b.dataset.s));
+
+// Apne assistant se ise call karo:
+window.ULTRON = { setState, setLevel };
+
+const names=Object.keys(STATES);
+let last_i=-1;try{last_i=names.indexOf(localStorage.getItem('orbState'))}catch(e){}
+const pick=names[last_i<0?Math.random()*names.length|0:(last_i+1)%names.length];
+try{localStorage.setItem('orbState',pick)}catch(e){}
+setState(pick);
+requestAnimationFrame(frame);
+})();
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+if(!window.firebase){$("msg").textContent="Firebase load nahi hua. Internet check karke page dobara kholein."}else{
+firebase.initializeApp({projectId:"bio-website-d0ef0",apiKey:"AIzaSyAdqAvyVKNfQ-g4gmIqE0u6OJP1EB7SrTc",databaseURL:"https://bio-website-d0ef0-default-rtdb.firebaseio.com"});
+const db=firebase.database();
+db.ref("site/profile").get().then(s=>{
+  if(s.exists()){data=JSON.parse(s.val().json);$("name").value=data.name;$("bio").value=data.bio;fillX();rows();update()}
+  $("save").disabled=false;
+}).catch(e=>{$("msg").textContent="Data load nahi hua. Rules check karein, phir page reload karein."});
+$("save").onclick=async()=>{
+  if(!data.name.trim()){$("msg").textContent="Pehle apna naam likhein.";return}
+  if(data.links.some(l=>l.u.trim()&&!fixUrl(l.u))){$("msg").textContent="Koi link sahi nahi hai, use theek karein.";return}
+  $("msg").textContent="Save ho raha hai...";
+  try{
+    await db.ref("site/profile").set({json:JSON.stringify(data)});
+    $("msg").textContent="Save ho gaya. Website refresh karein.";
+  }catch(e){$("msg").textContent="Save nahi hua. Rules check karein."}
+};
+}
+</script>
+</body>
+</html>
